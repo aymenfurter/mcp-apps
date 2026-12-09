@@ -3,7 +3,7 @@
 This is my collection of MCP Apps. Each app is optimized and tested for the GitHub Copilot app.
 
 > [!NOTE]
-> I did not build the MCP Apps support in the GitHub Copilot app, and I am not part of that work. I recently discovered that you can build your own MCP Apps for the app. This repository collects the apps that I made.
+> I recently discovered that you can build your own MCP Apps for the app. This repository collects the apps that I made.
 
 An MCP App is an MCP server that also returns a small interactive UI. The app shows this UI inline in the conversation, next to the tool call. For the open specification, see [modelcontextprotocol/ext-apps](https://github.com/modelcontextprotocol/ext-apps).
 
