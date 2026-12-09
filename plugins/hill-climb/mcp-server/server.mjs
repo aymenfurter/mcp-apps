@@ -127,7 +127,14 @@ const TOOLS = [
 					type: "integer",
 					minimum: 1,
 					maximum: 10,
-					description: "Default rounds (3).",
+					description: "Default rounds (3). Use the user's number if they give one.",
+				},
+				default_target_score: {
+					type: "number",
+					minimum: 5,
+					maximum: 10,
+					description:
+						"Default target score (9.0). Use the user's target if they give one.",
 				},
 				target_exists: {
 					type: "boolean",

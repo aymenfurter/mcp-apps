@@ -89,8 +89,11 @@ const CONFIGURE_JS = `
   function defaultsFor(args) {
     const taskType = TASK_TYPES.includes(args.detected_task_kind) ? args.detected_task_kind : "general";
     const rounds = Number.isInteger(args.default_rounds) ? Math.max(1, Math.min(10, args.default_rounds)) : 3;
+    const target = Number(args.default_target_score);
+    const targetScore = args.default_target_score != null && Number.isFinite(target)
+      ? Math.max(5, Math.min(10, Math.round(target * 2) / 2)) : 9;
     return {
-      task_type: taskType, review_kind: reviewFor(taskType), rounds, judges: DEFAULT_JUDGES.slice(), target_score: 9,
+      task_type: taskType, review_kind: reviewFor(taskType), rounds, judges: DEFAULT_JUDGES.slice(), target_score: targetScore,
       best_of_n: args.target_exists !== true, candidates: CANDIDATES.def,
     };
   }

@@ -52,6 +52,10 @@ export function defaultReviewKind(taskType) {
 	return "text";
 }
 
+function clampTarget(target) {
+	return Math.max(5, Math.min(10, Math.round(target * 2) / 2));
+}
+
 export function defaultSettings(args = {}) {
 	const taskType = TASK_TYPES.includes(args.detected_task_kind)
 		? args.detected_task_kind
@@ -59,12 +63,16 @@ export function defaultSettings(args = {}) {
 	const rounds = Number.isInteger(args.default_rounds)
 		? args.default_rounds
 		: 3;
+	const target = Number(args.default_target_score);
 	return {
 		task_type: taskType,
 		review_kind: defaultReviewKind(taskType),
 		rounds: Math.max(1, Math.min(10, rounds)),
 		judges: [...DEFAULT_JUDGES],
-		target_score: 9,
+		target_score:
+			args.default_target_score != null && Number.isFinite(target)
+				? clampTarget(target)
+				: 9,
 		// Best-of-N sampling helps new work. Existing work is already the seed.
 		best_of_n: args.target_exists !== true,
 		candidates: DEFAULT_CANDIDATES,
@@ -97,7 +105,7 @@ export function sanitizeSettings(input, fallback) {
 			: fallback.rounds,
 		judges: judges.length > 0 ? judges : fallback.judges,
 		target_score: Number.isFinite(target)
-			? Math.max(5, Math.min(10, Math.round(target * 2) / 2))
+			? clampTarget(target)
 			: fallback.target_score,
 		best_of_n:
 			typeof s.best_of_n === "boolean" ? s.best_of_n : fallback.best_of_n,

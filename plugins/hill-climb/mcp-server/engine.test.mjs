@@ -457,6 +457,9 @@ test("best-of-N is on by default only for new work, and candidates clamp to 2-10
 	assert.equal(defaultSettings({}).best_of_n, true);
 	assert.equal(defaultSettings({}).candidates, 3);
 	assert.equal(defaultSettings({ target_exists: true }).best_of_n, false);
+	assert.equal(defaultSettings({}).target_score, 9);
+	assert.equal(defaultSettings({ default_target_score: 9.6 }).target_score, 9.5);
+	assert.equal(defaultSettings({ default_target_score: 12 }).target_score, 10);
 	const fallback = defaultSettings({});
 	assert.equal(sanitizeSettings({ candidates: 40 }, fallback).candidates, 10);
 	assert.equal(sanitizeSettings({ candidates: 1 }, fallback).candidates, 2);
