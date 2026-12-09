@@ -1,0 +1,7 @@
+{
+	"name": "hill-climb",
+	"description": "Multi-judge pairwise hill climbing with an inline MCP App score ladder and automatic best-round workspace rollback.",
+	"version": "0.1.0",
+	"skills": ["./skills/"],
+	"mcpServers": "./.mcp.json"
+}

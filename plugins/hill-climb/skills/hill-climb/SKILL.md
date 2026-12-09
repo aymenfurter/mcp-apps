@@ -1,0 +1,101 @@
+---
+name: hill-climb
+description: Iteratively improve UI, code, architecture, or technical writing using a multi-model pairwise judge panel, an inline setup card, a live inline MCP App score ladder, and automatic best-round workspace rollback. Use when the user asks to hill-climb, polish, critique-and-improve, or run /hill-climb on a deliverable.
+---
+
+# Hill Climb (Comparative Pairwise / Delta Judging)
+
+Improve a work product over the rounds that the user selects (3 by default) using independent multi-model judges, pairwise before-vs-current scoring, and automatic regression rollback through the `hill-climb` MCP App.
+
+## Prerequisites
+
+- The `hill-climb` MCP server provides: `configure_run`, `await_setup`, `start_run`, `record_candidates`, `record_round`, `get_run`, and `rollback_to_best`.
+- The `configure_ready`, `configure_hold`, `configure_submit`, and `configure_cancel` tools are for the setup card only. Do not call them.
+- Keep all prompts task-agnostic so the same workflow applies to UI, code, architecture, writing, slides, icons, or analysis.
+
+## Workflow
+
+### 1. Show the setup card
+
+1. Inspect the current deliverable (git diff, modified files, or latest assistant output).
+2. Call `hill-climb:configure_run` with `title`, a one-sentence `request`, and your best guess for `detected_task_kind` (`ui`, `code`, `writing`, `design`, `slides`, `icons`, `analysis`, or `general`). Set `target_exists` to `true` when the user asks to improve work that already exists (a file, a screen, a diff, or text in the conversation). Set it to `false` for new work.
+3. `configure_run` returns at once with a `setup_id`, and the app shows the card. The card shows the task type, the revision kind, best-of-N sampling, the rounds, the target score, and the judges. Best-of-N sampling is on by default only when `target_exists` is `false`. It starts with the defaults after a 10-second countdown. When the user changes a setting, the countdown stops and the card waits for **Start now**.
+4. Call `hill-climb:await_setup` with the `setup_id` immediately. Do not write a reply between the two calls. `await_setup` returns when the user starts or cancels, or when the countdown ends.
+5. If the result has `status: "cancelled"`, stop. Do not call `start_run`.
+6. Otherwise, use `settings` from the result in the steps that follow.
+
+### 2. Define the rubric and start the run
+
+1. Choose 3–5 concrete rubric criteria tailored to the user's request.
+2. Call `hill-climb:start_run`:
+   - `title`: short label (for example `"Weekly Digest screen"` or `"Auth refactor"`).
+   - `task_kind`: `settings.task_type`.
+   - `rubric`: the 3–5 criteria.
+   - `workspace_path`: absolute git workspace path (when editing files) so the server captures checkpoints and can roll back regressions automatically.
+   - `max_rounds`: `settings.rounds`.
+   - `target_score`: `settings.target_score`.
+   - `focus`: optional user-requested focus.
+   - `candidates`: `settings.candidates` when `settings.best_of_n` is `true`, otherwise `0`.
+
+### 3. Best-of-N sampling (only when `settings.best_of_n` is `true`)
+
+The first idea is often not the best one. Before round 1, make `settings.candidates` first drafts and keep the best one as the seed of the climb. Skip this section when `settings.best_of_n` is `false`.
+
+1. **Make the candidates.** Make each candidate a different approach (layout, structure, tone, or algorithm), not a small change of one idea. Give each candidate a short `label` and a one-sentence `summary` of the approach. For file-based work, make the candidates one after the other in the workspace (or in a scratch directory), capture a revision of each, then reset the files before the next candidate.
+2. **Score all candidates together.** Launch one judge subagent per model in `settings.judges`, as in round 1. Give each judge all candidates in one call, with the same grading scale. Ask for one JSON object per candidate, in candidate order: `[{"candidate": 1, "score": 6.5, "summary": "...", "strengths": ["..."], "improvements": ["..."]}, ...]`.
+3. **Record them.** Call `hill-climb:record_candidates` with `run_id` and `candidates`: an array of `{ label, summary, revision, judges }` in candidate order. Each `judges` array holds one result from each judge model for that candidate. The server picks the candidate with the highest median score and returns `winner`.
+4. **Apply the winner.** Put the winning candidate in the workspace or in the output.
+5. **Record round 1 from the winner.** Call `hill-climb:record_round` with `run_id`, `round: 1`, and `from_candidate: <winner>`. Do not send `judges` or a `revision`. The server reuses the winner's scores and revision, and saves a checkpoint of the workspace. Then go to section 5 (Rounds 2..N). Do not do section 4.
+
+### 4. Evaluate Round 1 (Baseline) with parallel judges
+
+Launch one parallel `task` subagent (`agent_type: "explore"`, `mode: "sync"`) for each model in `settings.judges`. Set the `model` of each subagent to that judge model.
+
+Give every judge:
+- The original user request and rubric.
+- The current deliverable (exact diff/code or output text; for UI tasks, include any visual inspection evidence or screenshot path if captured).
+- This strict grading instruction:
+
+> Grade strictly on a 0.0–10.0 scale (one decimal place):
+> - 4.0–5.9: weak or generic baseline with major structural, functional, or craft gaps
+> - 6.0–6.9: functional baseline with clear structural or polish gaps
+> - 7.0–7.9: solid work with noticeable room for higher-leverage improvement
+> - 8.0–8.9: strong, cohesive work with clear hierarchy and minor remaining flaws
+> - 9.0–9.5: exceptional, shipping-grade craft
+> - 9.6–10.0: virtually flawless
+>
+> Do not inflate scores. Return ONLY valid JSON:
+> `{"score": 6.5, "summary": "one sentence", "strengths": ["..."], "improvements": ["high-leverage structural improvement 1", "..."]}`
+
+Call `hill-climb:record_round` with `run_id`, `round: 1`, the parsed judge objects, and a `revision` of kind `settings.review_kind`:
+
+- `image`: capture a screenshot of the rendered UI to an absolute path (PNG, JPEG, WebP, or GIF, 2 MB maximum). Pass `{ "kind": "image", "path": "/abs/path.png", "title": "..." }`.
+  - For `slides`, render the deck as one contact sheet with all slides in reading order.
+  - For `icons`, render the icon set as one grid at each target size, on a light and a dark background.
+- `text`: pass the code, diff, or prose that the judges scored: `{ "kind": "text", "text": "...", "language": "tsx" }`.
+- `chart`: pass the measured values: `{ "kind": "chart", "points": [{ "label": "p95", "value": 120 }] }`.
+
+The server keeps a copy of each revision. The user can expand each round in the score ladder to see the revision and the judge critiques.
+
+### 5. Revise and pairwise re-judge (Rounds 2..N)
+
+While `decision.next_action === "revise"`:
+
+1. **Make bold, structural improvements** directly in the workspace (or output):
+   - Preserve every item in `decision.keep_strengths` (no regressions).
+   - Address `decision.structural_improvements` with substantial, unmistakable upgrades—avoid timid or cosmetic-only tweaks.
+   - Verify the build, tests, or rendered UI before re-judging.
+2. **Re-judge pairwise (Previous vs. Current)**:
+   - Launch the same parallel judge models with both the **Previous round snapshot** (previous diff/summary + previous median score) and the **Current round snapshot**.
+   - Instruct judges:
+     - Compare Previous vs. Current directly.
+     - Reward substantial structural upgrades that clearly outperform the previous version.
+     - Penalize timid or cosmetic-only edits that leave the main gaps intact.
+     - Score lower than the previous round if regressions, broken layout/logic, or clutter were introduced.
+3. **Record the round** via `hill-climb:record_round`, with a new `revision`:
+   - If the median score reaches `target_score`, stalls for 2 rounds, hits `max_rounds`, or regresses below `best_score - 0.15`, the MCP server returns `next_action: "stop"`.
+   - On regression, the MCP server automatically restores the best-scoring round's workspace files and displays a rollback notice in the score ladder.
+
+### 6. Finish cleanly
+
+Call `hill-climb:get_run` only if you need to re-display the final ladder. When a better earlier round is not active in the workspace, the ladder shows **Restore best**. The user can select it to call `rollback_to_best`. Summarize the score progression (`R1 -> Best`), key structural upgrades, and whether any rollback occurred.

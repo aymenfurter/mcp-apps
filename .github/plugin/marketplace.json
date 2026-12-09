@@ -1,0 +1,22 @@
+{
+	"name": "aymenfurter-mcp-apps",
+	"owner": { "name": "Aymen Furter" },
+	"metadata": {
+		"description": "A collection of MCP Apps, optimized and tested for the GitHub Copilot app.",
+		"version": "0.1.0"
+	},
+	"plugins": [
+		{
+			"name": "hill-climb",
+			"description": "Multi-judge pairwise hill climbing with an inline MCP App score ladder and automatic best-round workspace rollback.",
+			"version": "0.1.0",
+			"source": "plugins/hill-climb"
+		},
+		{
+			"name": "regression-review",
+			"description": "Differential regression review (base vs PR with disposable E2E probes) with a live inline MCP App risk plan and result card.",
+			"version": "0.1.0",
+			"source": "plugins/regression-review"
+		}
+	]
+}
