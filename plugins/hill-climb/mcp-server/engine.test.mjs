@@ -184,6 +184,15 @@ test("MCP protocol exposes SEP-1865 tools and ui:// resource", () => {
 	});
 	const startTool = list.result.tools.find((t) => t.name === "start_run");
 	assert.equal(startTool._meta.ui.resourceUri, LADDER_RESOURCE_URI);
+	// One card per run: the later run tools update it in place.
+	for (const name of ["record_candidates", "record_round", "get_run", "rollback_to_best"]) {
+		const tool = list.result.tools.find((t) => t.name === name);
+		assert.equal(tool._meta.ui.resourceUri, undefined, name);
+	}
+	assert.deepEqual(
+		list.result.tools.find((t) => t.name === "get_run")._meta.ui.visibility,
+		["model", "app"],
+	);
 
 	const res = handleMessage({
 		jsonrpc: "2.0",

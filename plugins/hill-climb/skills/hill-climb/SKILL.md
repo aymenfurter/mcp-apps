@@ -98,4 +98,4 @@ While `decision.next_action === "revise"`:
 
 ### 6. Finish cleanly
 
-Call `hill-climb:get_run` only if you need to re-display the final ladder. When a better earlier round is not active in the workspace, the ladder shows **Restore best**. The user can select it to call `rollback_to_best`. Summarize the score progression (`R1 -> Best`), key structural upgrades, and whether any rollback occurred.
+Only `start_run` shows the score ladder card. The card updates in place for each later call, so do not call `get_run` to show it again. When a better earlier round is not active in the workspace, the ladder shows **Restore best**. The user can select it to call `rollback_to_best`. Summarize the score progression (`R1 -> Best`), key structural upgrades, and whether any rollback occurred.

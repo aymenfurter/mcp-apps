@@ -1,4 +1,5 @@
 import { execFileSync } from "node:child_process";
+import { randomBytes } from "node:crypto";
 import {
 	existsSync,
 	mkdirSync,
@@ -348,11 +349,12 @@ export class HillClimbEngine {
 		this.runs = new Map();
 		this.checkpoints = new Map();
 		this.revisions = new Map();
-		this.nextId = 1;
 	}
 
 	startRun(input = {}) {
-		const id = `hc-${this.nextId++}`;
+		// Unique across server restarts, because a card in an old chat
+		// polls get_run with its run ID.
+		const id = `hc-${Date.now().toString(36)}-${randomBytes(3).toString("hex")}`;
 		const maxRounds = Math.max(
 			1,
 			Math.min(

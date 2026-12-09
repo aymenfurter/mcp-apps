@@ -33,6 +33,10 @@ export const configureBroker = new ConfigureBroker();
 const LADDER_META = {
 	ui: { resourceUri: LADDER_RESOURCE_URI, visibility: ["model", "app"] },
 };
+// Only start_run shows the ladder card. The card then polls get_run and
+// updates in place, so the other run tools show no card of their own.
+const MODEL_ONLY_META = { ui: { visibility: ["model"] } };
+const MODEL_AND_APP_META = { ui: { visibility: ["model", "app"] } };
 const APP_ONLY_META = { ui: { visibility: ["app"] } };
 const SETUP_ID_SCHEMA = {
 	type: "string",
@@ -297,7 +301,7 @@ const TOOLS = [
 			},
 			required: ["run_id", "candidates"],
 		},
-		_meta: LADDER_META,
+		_meta: MODEL_ONLY_META,
 	},
 	{
 		name: "record_round",
@@ -335,12 +339,12 @@ const TOOLS = [
 			},
 			required: ["run_id", "round"],
 		},
-		_meta: LADDER_META,
+		_meta: MODEL_ONLY_META,
 	},
 	{
 		name: "get_run",
 		description:
-			"Read the current state of a hill-climb run and display its inline score ladder.",
+			"Read the current state of a hill-climb run. The score ladder card from start_run updates by itself.",
 		inputSchema: {
 			type: "object",
 			properties: {
@@ -352,7 +356,7 @@ const TOOLS = [
 			required: ["run_id"],
 		},
 		annotations: { readOnlyHint: true },
-		_meta: LADDER_META,
+		_meta: MODEL_AND_APP_META,
 	},
 	{
 		name: "rollback_to_best",
@@ -368,7 +372,7 @@ const TOOLS = [
 			},
 			required: ["run_id"],
 		},
-		_meta: LADDER_META,
+		_meta: MODEL_AND_APP_META,
 	},
 ];
 

@@ -3,7 +3,7 @@
 Zero-dependency Copilot plugin for multi-judge pairwise hill climbing. It has two inline MCP App Views:
 
 - `ui://hill-climb/configure`: the setup card. It shows the task type, the revision kind, best-of-N sampling, the rounds, the target score, and the judges. `configure_run` returns at once so that the app can show the card. The card counts down for 10 seconds and then starts with the defaults. A change stops the countdown. The agent calls `await_setup` to get the final settings.
-- `ui://hill-climb/ladder`: the score ladder. When best-of-N sampling is on, a **Best of N** row comes first. Expand it to see each candidate, its score, and the picked one. Each round shows a score sparkline. Expand a round to see its revision (screenshot, text, or chart) and the judge critiques. **Restore best** restores the best round's workspace files.
+- `ui://hill-climb/ladder`: the score ladder. Only `start_run` shows it. The card then reads `get_run` every 1.5 seconds and updates in place until the run is finished. When best-of-N sampling is on, a **Best of N** row comes first. Expand it to see each candidate, its score, and the picked one. Each round shows a score sparkline. Expand a round to see its revision (screenshot, text, or chart) and the judge critiques. **Restore best** restores the best round's workspace files.
 
 Both Views stay inline in the conversation.
 

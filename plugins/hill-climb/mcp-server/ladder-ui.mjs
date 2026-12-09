@@ -54,6 +54,8 @@ const LADDER_JS = `
   const revisions = new Map();
   let restoring = false;
   let restoreError = null;
+  let pollTimer = null;
+  let pollErrors = 0;
 
   const CHEVRON = "M6.22 3.22a.75.75 0 0 1 1.06 0l4.25 4.25a.75.75 0 0 1 0 1.06l-4.25 4.25a.75.75 0 0 1-1.06-1.06L9.94 8 6.22 4.28a.75.75 0 0 1 0-1.06Z";
   const chevron = () => el("svg", { class: "chev", viewBox: "0 0 16 16", "aria-hidden": "true" }, [
@@ -342,11 +344,36 @@ const LADDER_JS = `
     requestAnimationFrame(reportSize);
   }
 
+  function stopPolling() {
+    clearInterval(pollTimer);
+    pollTimer = null;
+  }
+
+  // The card follows the run until it is finished.
+  function startPolling() {
+    if (pollTimer || !run || run.status !== "running") return;
+    pollTimer = setInterval(() => {
+      request("tools/call", { name: "get_run", arguments: { run_id: run.runId } }).then(
+        (res) => {
+          const next = res && res.structuredContent && res.structuredContent.run;
+          if (!next || next.runId !== run.runId) { if (++pollErrors > 5) stopPolling(); return; }
+          pollErrors = 0;
+          const changed = JSON.stringify(next) !== JSON.stringify(run);
+          run = next;
+          if (run.status !== "running") stopPolling();
+          if (changed) render();
+        },
+        () => { if (++pollErrors > 5) stopPolling(); },
+      );
+    }, 1500);
+  }
+
   handlers["ui/notifications/tool-result"] = (params) => {
     const sc = params.structuredContent;
     if (sc && sc.run) {
       run = sc.run;
       render();
+      startPolling();
     }
   };
 

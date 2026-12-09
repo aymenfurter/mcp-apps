@@ -50,7 +50,7 @@ Use Hill Climb for work that you can make better step by step, for example a UI,
 1. A setup card shows the task type, the rounds, the target score, and the judges. It starts by itself after a 10-second countdown.
 2. For new work, the agent first makes several first drafts (best-of-N, default 3) and keeps the best one.
 3. In each round, the agent makes a revision. Judge models from different model families score it.
-4. The score ladder shows each round, the judge critiques, and the score trend. **Restore best** puts back the files from the best round.
+4. The score ladder stays in one place in the chat and updates live. It shows each round, the judge critiques, and the score trend. **Restore best** puts back the files from the best round.
 
 Prompt example: `Hill climb the landing page in ./site until the judges give it 8.5 or more.`
 
