@@ -81,10 +81,13 @@ The server keeps a copy of each revision. The user can expand each round in the 
 
 While `decision.next_action === "revise"`:
 
-1. **Make bold, structural improvements** directly in the workspace (or output):
-   - Preserve every item in `decision.keep_strengths` (no regressions).
-   - Address `decision.structural_improvements` with substantial, unmistakable upgrades—avoid timid or cosmetic-only tweaks.
+1. **Act at once, with bold structural changes.** Do not reply to the user and do not ask for approval between rounds. Each round is a large step, not a polish pass.
+   - Apply every item in `must_apply` from the last `record_round` result. Each item must cause a change that a judge can see in the new revision.
+   - Then address the other items in `structural_improvements`, if you can do so without a regression.
+   - Prefer changes to structure, layout, flow, information hierarchy, or behavior. Changes to spacing, color, or wording only are not sufficient for a round.
+   - Preserve every item in `keep_strengths` (no regressions).
    - Verify the build, tests, or rendered UI before re-judging.
+   - Write down each concrete change that you made. `record_round` rejects rounds 2 and later that have fewer than 3 items in `changes`.
 2. **Re-judge pairwise (Previous vs. Current)**:
    - Launch the same parallel judge models with both the **Previous round snapshot** (previous diff/summary + previous median score) and the **Current round snapshot**.
    - Instruct judges:
@@ -92,9 +95,9 @@ While `decision.next_action === "revise"`:
      - Reward substantial structural upgrades that clearly outperform the previous version.
      - Penalize timid or cosmetic-only edits that leave the main gaps intact.
      - Score lower than the previous round if regressions, broken layout/logic, or clutter were introduced.
-3. **Record the round** via `hill-climb:record_round`, with a new `revision`:
-   - If the median score reaches `target_score`, stalls for 2 rounds, hits `max_rounds`, or regresses below `best_score - 0.15`, the MCP server returns `next_action: "stop"`.
-   - On regression, the MCP server automatically restores the best-scoring round's workspace files and displays a rollback notice in the score ladder.
+3. **Record the round** via `hill-climb:record_round`, with a new `revision`, a one-sentence `summary`, and `changes` (at least 3 concrete changes, one per item). The score ladder shows the changes for each round.
+   - If the median score reaches `target_score`, stalls for 2 rounds, hits `max_rounds`, or regresses below `best_score - 0.15` in 2 rounds in a row, the MCP server returns `next_action: "stop"`.
+   - On a regression, the MCP server automatically restores the best-scoring round's workspace files and shows a rollback notice in the score ladder. If rounds remain, it returns `next_action: "revise"` with `retry_from_round`. Start again from that best round and try a different structural approach. Do not repeat the change that regressed.
 
 ### 6. Finish cleanly
 

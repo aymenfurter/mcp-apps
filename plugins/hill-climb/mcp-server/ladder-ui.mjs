@@ -230,6 +230,7 @@ const LADDER_JS = `
     if (!open) return [row];
     return [row, el("div", { class: "detail", id: detailId }, [
       r.summary ? el("p", { class: "muted" }, [r.summary]) : null,
+      r.changes && r.changes.length ? el("div", null, [el("div", { class: "h" }, ["Changes"]), el("ul", null, r.changes.map((c) => el("li", null, [c])))]) : null,
       r.revision ? revisionPreview(r.revision, "Round " + r.round) : null,
       judgeList(r),
     ])];

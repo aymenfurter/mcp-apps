@@ -18,7 +18,7 @@ The setup card turns the stage on by default for new work and off when `configur
 - `plugin.json` and `.mcp.json`: plugin manifest and local stdio MCP server declaration.
 - `mcp-server/server.mjs`: stdio JSON-RPC 2.0 MCP server with SEP-1865 MCP App UI resources. `resources/read` also returns stored revisions (`hill-climb://revision/<run>/<round>`, and `hill-climb://revision/<run>/c<n>` for best-of-N candidates).
 - `mcp-server/configure.mjs`: setup defaults, settings validation, and the broker that keeps each setup until the user or the countdown starts the run. `await_setup` waits on it.
-- `mcp-server/engine.mjs`: score median, stopping criteria, revision snapshots, and in-memory git workspace checkpoint and rollback.
+- `mcp-server/engine.mjs`: score median, stopping criteria, revision snapshots, and in-memory git workspace checkpoint and rollback. A regression restores the best round and retries; 2 regressions in a row stop the run.
 - `mcp-server/ui-kit.mjs`: shared View styles and the host bridge.
 - `mcp-server/configure-ui.mjs`: the setup card View.
 - `mcp-server/ladder-ui.mjs`: the score ladder View.

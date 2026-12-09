@@ -24,6 +24,9 @@ import {
 } from "./server.mjs";
 import { MCP_APP_MIME_TYPE } from "./ui-kit.mjs";
 
+
+const CHANGES = ["Moved the primary action", "Grouped the filters", "Added an empty state"];
+
 test("computeMedian handles odd and even judge counts", () => {
 	assert.equal(computeMedian([6.0, 8.0, 7.2]), 7.2);
 	assert.equal(computeMedian([6.0, 8.0]), 7.0);
@@ -73,6 +76,7 @@ test("engine tracks score progression and stops on target score", () => {
 	const r2 = engine.recordRound({
 		run_id: run.runId,
 		round: 2,
+		changes: CHANGES,
 		judges: [
 			{
 				model: "Claude",
@@ -120,7 +124,7 @@ test("engine auto-rolls back workspace files on regression", () => {
 			title: "Rollback test",
 			rubric: ["Quality"],
 			workspace_path: dir,
-			max_rounds: 3,
+			max_rounds: 4,
 		});
 
 		// Round 1 good edit
@@ -146,6 +150,7 @@ test("engine auto-rolls back workspace files on regression", () => {
 		const r2 = engine.recordRound({
 			run_id: run.runId,
 			round: 2,
+			changes: CHANGES,
 			judges: [
 				{
 					model: "Claude",
@@ -157,11 +162,34 @@ test("engine auto-rolls back workspace files on regression", () => {
 			],
 		});
 
-		assert.equal(r2.decision.nextAction, "stop");
+		// One regression restores the best round and retries.
+		assert.equal(r2.decision.nextAction, "revise");
+		assert.equal(r2.decision.retryFromRound, 1);
 		assert.equal(r2.decision.rolledBack, true);
 		assert.equal(r2.decision.rolledBackToRound, 1);
 		assert.equal(readFileSync(join(dir, "app.txt"), "utf8"), "round-1-good\n");
 		assert.throws(() => readFileSync(join(dir, "stray.txt"), "utf8"));
+
+		// A second regression in a row stops the run, again on the best round.
+		writeFileSync(join(dir, "app.txt"), "round-3-broken\n");
+		const r3 = engine.recordRound({
+			run_id: run.runId,
+			round: 3,
+			changes: CHANGES,
+			judges: [
+				{
+					model: "Claude",
+					score: 6.9,
+					summary: "Still broken",
+					strengths: [],
+					improvements: ["Revert"],
+				},
+			],
+		});
+		assert.equal(r3.decision.nextAction, "stop");
+		assert.equal(r3.decision.retryFromRound, null);
+		assert.equal(r3.decision.rolledBackToRound, 1);
+		assert.equal(readFileSync(join(dir, "app.txt"), "utf8"), "round-1-good\n");
 	} finally {
 		rmSync(dir, { recursive: true, force: true });
 	}
@@ -242,6 +270,7 @@ test("record_round stores a revision snapshot that resources/read returns", () =
 		const r2 = serverEngine.recordRound({
 			run_id: run.runId,
 			round: 2,
+			changes: CHANGES,
 			judges: judge(7),
 			revision: {
 				kind: "chart",
@@ -266,6 +295,7 @@ test("record_round stores a revision snapshot that resources/read returns", () =
 				serverEngine.recordRound({
 					run_id: run.runId,
 					round: 3,
+					changes: CHANGES,
 					judges: judge(8),
 					revision: { kind: "image", path: "shot.png" },
 				}),
@@ -306,6 +336,7 @@ test("canRestore is true only when a better earlier round is not active", () => 
 		const r2 = engine.recordRound({
 			run_id: run.runId,
 			round: 2,
+			changes: CHANGES,
 			judges: judge(8.1),
 		});
 		assert.equal(r2.run.canRestore, true);
@@ -544,6 +575,7 @@ test("record_round numbers rounds by order, not by the agent's round value", () 
 	const second = engine.recordRound({
 		run_id: run.runId,
 		round: 3,
+		changes: CHANGES,
 		judges: judge(7),
 	});
 	assert.deepEqual(
@@ -551,4 +583,32 @@ test("record_round numbers rounds by order, not by the agent's round value", () 
 		[1, 2],
 	);
 	assert.equal(second.decision.nextAction, "revise");
+});
+
+test("record_round rejects a later round with fewer than 3 changes", () => {
+	const engine = new HillClimbEngine();
+	const run = engine.startRun({
+		title: "Steer",
+		task_kind: "ui",
+		rubric: ["Clarity"],
+	});
+	const judge = (score) => [{ model: "A", score, summary: "s" }];
+	engine.recordRound({ run_id: run.runId, round: 1, judges: judge(6) });
+	assert.throws(
+		() =>
+			engine.recordRound({
+				run_id: run.runId,
+				round: 2,
+				judges: judge(7),
+				changes: ["Only one change", "only one change"],
+			}),
+		/at least 3 concrete changes/,
+	);
+	const { run: after } = engine.recordRound({
+		run_id: run.runId,
+		round: 2,
+		judges: judge(7),
+		changes: CHANGES,
+	});
+	assert.deepEqual(after.rounds[1].changes, CHANGES);
 });

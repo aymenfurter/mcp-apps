@@ -13,6 +13,11 @@ import { dirname, extname, isAbsolute, resolve, sep } from "node:path";
 export const DEFAULT_MAX_ROUNDS = 3;
 export const DEFAULT_TARGET_SCORE = 9.0;
 export const MIN_SCORE_IMPROVEMENT = 0.15;
+// Regressions in a row before the run stops. A single regression restores the best version and retries.
+export const MAX_CONSECUTIVE_REGRESSIONS = 2;
+// Rounds after the first must report this many concrete changes, so each
+// revision acts on the critique instead of making a small tweak.
+export const MIN_ROUND_CHANGES = 3;
 export const MAX_CANDIDATES = 10;
 const MAX_CHECKPOINT_FILES = 64;
 const MAX_CHECKPOINT_FILE_BYTES = 512 * 1024;
@@ -399,6 +404,7 @@ export class HillClimbEngine {
 			bestRoundIndex: null,
 			bestScore: null,
 			rolledBackToRound: null,
+			consecutiveRegressions: 0,
 			// Best-of-N sampling before round 1. Off when fewer than 2 candidates.
 			candidateCount: candidateCount >= 2 ? candidateCount : 0,
 			candidates: null,
@@ -444,6 +450,17 @@ export class HillClimbEngine {
 		if (rawJudges.length === 0) {
 			throw new Error("record_round requires at least one judge evaluation.");
 		}
+		const changes = Array.isArray(input.changes)
+			? dedupeStrings(
+					input.changes.filter((c) => typeof c === "string"),
+					12,
+				)
+			: [];
+		if (run.rounds.length > 0 && changes.length < MIN_ROUND_CHANGES) {
+			throw new Error(
+				`Round ${roundNumber} requires at least ${MIN_ROUND_CHANGES} concrete changes in "changes". Apply the structural improvements from the last round in the workspace first, then list each change that you made.`,
+			);
+		}
 		const revision =
 			input.revision || !fromCandidate
 				? snapshotRevision(input.revision)
@@ -470,6 +487,7 @@ export class HillClimbEngine {
 					: fromCandidate
 						? `Best-of-${run.candidates.entries.length} pick: ${fromCandidate.label}`
 						: "",
+			changes,
 			judges,
 			revision: revision
 				? {
@@ -495,6 +513,7 @@ export class HillClimbEngine {
 		if (isNewBest) {
 			run.bestScore = medianScore;
 			run.bestRoundIndex = roundIdx;
+			run.rolledBackToRound = null;
 			if (run.workspacePath) {
 				const cp = captureWorkspaceCheckpoint(run.workspacePath);
 				if (cp) {
@@ -510,6 +529,7 @@ export class HillClimbEngine {
 		let nextAction = "revise";
 		let stopReason = null;
 		let rolledBack = false;
+		let retryFromRound = null;
 
 		if (medianScore !== null && medianScore >= run.targetScore) {
 			nextAction = "stop";
@@ -519,7 +539,7 @@ export class HillClimbEngine {
 			medianScore !== null &&
 			medianScore < prevBestScore - MIN_SCORE_IMPROVEMENT
 		) {
-			nextAction = "stop";
+			run.consecutiveRegressions = (run.consecutiveRegressions || 0) + 1;
 			const bestRoundNum =
 				run.bestRoundIndex !== null ? run.rounds[run.bestRoundIndex].round : 1;
 			if (run.workspacePath) {
@@ -532,9 +552,18 @@ export class HillClimbEngine {
 					run.rolledBackToRound = bestRoundNum;
 				}
 			}
-			stopReason = rolledBack
-				? `Regressed; restored Round ${bestRoundNum} (${prevBestScore.toFixed(1)}/10)`
-				: `Regressed below Round ${bestRoundNum} (${prevBestScore.toFixed(1)}/10)`;
+			const best = `Round ${bestRoundNum} (${prevBestScore.toFixed(1)}/10)`;
+			if (
+				run.consecutiveRegressions >= MAX_CONSECUTIVE_REGRESSIONS ||
+				roundNumber >= run.maxRounds
+			) {
+				nextAction = "stop";
+				stopReason = rolledBack
+					? `Regressed; restored ${best}`
+					: `Regressed below ${best}`;
+			} else {
+				retryFromRound = bestRoundNum;
+			}
 		} else if (roundNumber >= run.maxRounds) {
 			nextAction = "stop";
 			stopReason = `Completed ${run.maxRounds} rounds`;
@@ -554,6 +583,9 @@ export class HillClimbEngine {
 			}
 		}
 
+		if (retryFromRound === null && nextAction === "revise") {
+			run.consecutiveRegressions = 0;
+		}
 		if (nextAction === "stop") {
 			run.status = "completed";
 			run.stopReason = stopReason;
@@ -576,6 +608,7 @@ export class HillClimbEngine {
 				stopReason,
 				rolledBack,
 				rolledBackToRound: run.rolledBackToRound,
+				retryFromRound,
 				keepStrengths,
 				structuralImprovements,
 			},

@@ -322,7 +322,13 @@ const TOOLS = [
 				summary: {
 					type: "string",
 					description:
-						"Optional concise summary of changes made in this round.",
+						"One sentence about the main change in this round.",
+				},
+				changes: {
+					type: "array",
+					items: { type: "string" },
+					description:
+						"Required from round 2: at least 3 concrete changes that you made in this round, one per item (for example \"Moved the primary action into the header\").",
 				},
 				revision: REVISION_SCHEMA,
 				judges: {
@@ -492,8 +498,19 @@ function handleToolCall(name, args) {
 							stop_reason: decision.stopReason,
 							rolled_back: decision.rolledBack,
 							rolled_back_to_round: decision.rolledBackToRound,
+							retry_from_round: decision.retryFromRound,
 							keep_strengths: decision.keepStrengths,
 							structural_improvements: decision.structuralImprovements,
+							...(decision.nextAction === "revise"
+								? {
+										must_apply: decision.structuralImprovements.slice(0, 3),
+										instruction:
+											(decision.retryFromRound
+												? `This round regressed. ${decision.rolledBack ? `The workspace is restored to Round ${decision.retryFromRound}` : `Revert the output to Round ${decision.retryFromRound}`}, the best version. Start from it and try a different structural approach; do not repeat the change that regressed. `
+												: "") +
+											"Revise now, in this turn. Do not reply to the user and do not ask for approval. Apply every item in must_apply in the workspace (or output) with clearly visible changes, plus any other structural improvement that you can make without losing a strength. Small polish only (spacing, color, wording) does not count. Verify the result, judge it pairwise, then call record_round with at least 3 items in changes.",
+									}
+								: {}),
 						},
 						null,
 						2,
